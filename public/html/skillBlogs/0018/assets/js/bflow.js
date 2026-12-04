@@ -4,7 +4,8 @@
 //   線  {"t":"l","p":[[x,y],...],"k":"d"(灰)|"t"(緑),"a":1(矢印)|0}
 //   文字 {"t":"x","x","y","s":文字,"k":種類,"fs":大きさ,"c":色,"an":"middle"|"end"}
 // 保存の仕方は 文字を編集(text_edit.js)と同じ: フォルダを選んで index.html の bflowData だけを書き換える。前の版は index_<日時>.html に残る
-// 「図を編集」は記事を直接開いた時と、localhost で開いた時だけ出す(本番サイトの iframe の中では出さない)
+// 「図を編集」は localhost(と file://)で開いた時だけ出す。本番(teppy.link)では出さない
+// 「印刷・PDF」は誰でも使える: 図だけを印刷用に組んで印刷画面を出す(送り先で「PDF に保存」を選べば PDF になる)
 (function () {
   var wrap = document.getElementById("bfWrap"), dataEl = document.getElementById("bflowData");
   if (!wrap || !dataEl) return;
@@ -58,7 +59,7 @@
           var lines = it.s.split("\n"), size = it.fs || (it.h < 20 ? 11 : 12), lh = size * 1.15, cy = it.y + it.h / 2 - (lines.length - 1) * lh / 2;
           var tc = it.fill ? (light(it.fill) ? "tb" : "tw") : it.k === "ext" ? "tw" : it.k === "pic" ? "tw" : "tb";
           lines.forEach(function (s, j) {
-            mk("text", { class: tc + " bfin", x: r1(it.x + it.w / 2), y: r1(cy + j * lh), "font-size": size, "text-anchor": "middle", "dominant-baseline": "central" }, gT).textContent = s;
+            mk("text", { class: tc + " bfin", x: r1(it.x + it.w / 2), y: r1(cy + j * lh), "font-size": size, "text-anchor": "middle", "dominant-baseline": "central" }, gR).textContent = s;
           });
         }
       } else if (it.t === "l") {
@@ -132,8 +133,52 @@
   }
   bar.insertBefore(zoomOut, fullBtn);
   bar.insertBefore(zoomIn, fullBtn);
-  var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-  if (window.top === window || local) bar.insertBefore(editBtn, fullBtn);
+  var printBtn = btn("印刷・PDF", "図だけを印刷(送り先で「PDF に保存」を選ぶと PDF になる)", "bftool");
+  bar.insertBefore(printBtn, zoomOut);
+  var local = location.protocol === "file:" || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  if (local) bar.insertBefore(editBtn, fullBtn);
+  // 図だけを見えない iframe に入れて印刷する。編集中の選択枠などは外す。色は画面どおりに出す(ライトモード)
+  // 必ず 1 ページ: 図の範囲は 描いた物ぴったり(編集中の広い表示範囲は使わない)にして、用紙の残りいっぱいに縦横比を保って収める
+  printBtn.addEventListener("click", function () {
+    var bb = null;
+    try { bb = svg.querySelector(":scope > g").getBBox(); } catch (e) {}
+    var clone = svg.cloneNode(true);
+    [].forEach.call(clone.querySelectorAll(".bfhandles, .bfhit"), function (e) { e.remove(); });
+    clone.removeAttribute("style");
+    if (bb && bb.width > 0) clone.setAttribute("viewBox", [bb.x - 4, bb.y - 4, bb.width + 8, bb.height + 8].map(r1).join(" "));
+    clone.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    var orient = !bb || bb.width >= bb.height ? "landscape" : "portrait";
+    var css = new URL("assets/css/style.css", location.href).href;
+    var f = document.createElement("iframe");
+    f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(f);
+    var d = f.contentDocument;
+    d.open();
+    d.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>生産準備+ 業務フロー図</title>' +
+      '<link rel="stylesheet" href="' + css + '">' +
+      // ページの余白を 0 にすると、ブラウザが付ける上下の日付・題名・URL が出なくなる。余白は body の padding で取る
+      "<style>@page { size: " + orient + "; margin: 0; }" +
+      " html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }" +
+      " body { position: relative; padding: 6mm 6mm 9mm; box-sizing: border-box; }" +
+      " .bfwrap { height: 100%; margin: 0; border: none; border-radius: 0; background: #fff; }" +
+      " .bflow { display: block; width: 100%; height: 100%; min-width: 0 !important; max-height: none; }" +
+      " .bfstamp { position: absolute; right: 6mm; bottom: 3mm; font-size: 8pt; line-height: 1; color: #4a5568; }</style>" +
+      '</head><body><div class="bfwrap">' + clone.outerHTML + "</div>" +
+      (data.saved ? '<div class="bfstamp">最終更新: ' + esc(data.saved) + "</div>" : "") + "</body></html>");
+    d.close();
+    var done = false;
+    function go() {
+      if (done) return;
+      done = true;
+      // 印刷画面を閉じたら片付ける(閉じるまで待たないブラウザもあるので afterprint で)
+      f.contentWindow.addEventListener("afterprint", function () { setTimeout(function () { f.remove(); }, 500); });
+      f.contentWindow.focus();
+      f.contentWindow.print();
+    }
+    var link = d.querySelector("link");
+    link.addEventListener("load", function () { setTimeout(go, 100); });
+    setTimeout(go, 2000);
+  });
   function setZoom(z) {
     zoom = Math.max(1, Math.min(3, z));
     svg.style.minWidth = wrap.classList.contains("full") ? Math.round(1400 * zoom) + "px" : "";
@@ -156,6 +201,7 @@
   tools.className = "bfedit";
   tools.innerHTML =
     '<button type="button" data-a="box">＋箱</button><button type="button" data-a="text">＋文字</button><button type="button" data-a="line">＋線</button>' +
+    '<button type="button" data-a="straight" title="ほぼ縦・ほぼ横の線をきっちり縦・横にする(線を選んでいればその線だけ、選んでいなければ全部)">線をまっすぐ</button>' +
     '<span class="sep"></span><button type="button" data-a="undo" title="元に戻す(Ctrl+Z)">↶</button><button type="button" data-a="redo" title="やり直す(Ctrl+Y)">↷</button>' +
     '<span class="sep"></span><button type="button" data-a="save" class="pri" title="index.html に保存(Ctrl+S)">保存</button><button type="button" data-a="end">編集を終わる</button>' +
     '<small class="bfmsg"></small>';
@@ -236,16 +282,59 @@
     data.items = data.items.filter(function (_, i) { return !del[i]; });
     select([]);
   }
-  function order(front) {
-    if (!sel.length) return;
-    snapshot();
-    var set = {}, picked = [];
-    sel.slice().sort(function (a, b) { return a - b; }).forEach(function (i) { set[i] = 1; picked.push(data.items[i]); });
-    var rest = data.items.filter(function (_, i) { return !set[i]; });
-    data.items = front ? rest.concat(picked) : picked.concat(rest);
-    var start = front ? rest.length : 0;
-    select(picked.map(function (_, k) { return start + k; }));
+  // 線をまっすぐ: ずれが STRAIGHT_PX 以内の区間を縦・横にそろえる。始点は動かさず、区間の先の点を前の点に合わせる
+  // (縦の区間は x、横の区間は y だけを変えるので、縦横が交互に続く線でも隣の区間は崩れない)
+  var STRAIGHT_PX = 8;
+  function straighten() {
+    var picked = sel.filter(function (i) { return data.items[i].t === "l"; });
+    var targets = picked.length ? picked : data.items.map(function (_, i) { return i; }).filter(function (i) { return data.items[i].t === "l"; });
+    var before = JSON.stringify(data.items), fixed = 0;
+    targets.forEach(function (i) {
+      var p = data.items[i].p;
+      for (var k = 0; k < p.length - 1; k++) {
+        var a = p[k], b = p[k + 1], dx = Math.abs(a[0] - b[0]), dy = Math.abs(a[1] - b[1]);
+        if (dx > 0 && dx <= STRAIGHT_PX && dy > dx) { b[0] = a[0]; fixed++; }
+        else if (dy > 0 && dy <= STRAIGHT_PX && dx > dy) { b[1] = a[1]; fixed++; }
+      }
+    });
+    var scope = picked.length ? "選んだ線" : "全部の線";
+    if (!fixed) { msg(scope + "に、傾いている所はありませんでした"); return; }
+    undoStack.push(before); redoStack = [];
+    render(); showPanel();
+    msg(scope + "の " + fixed + " か所をまっすぐにしました(Ctrl+Z で戻せます)");
   }
+
+  // 重なり順。描く層は 箱 → 線 → 文字 の順で決まっているので、同じ層(箱どうし・線どうし・文字どうし)の中で入れ替える
+  //   top: 最前面 / bottom: 最背面 / up: 前面へ(重なっている物を 1 つ越える) / down: 背面へ
+  function order(mode) {
+    if (!sel.length) return;
+    var arr = data.items.slice(), picked = sel.map(function (i) { return arr[i]; });
+    var isSel = function (o) { return picked.indexOf(o) >= 0; };
+    var bb = new Map();
+    arr.forEach(function (o, i) { if (els[i]) bb.set(o, els[i].getBBox()); });
+    var over = function (a, b) { var p = bb.get(a), q = bb.get(b); return p && q && p.x <= q.x + q.width && q.x <= p.x + p.width && p.y <= q.y + q.height && q.y <= p.y + p.height; };
+    var moved = false;
+    if (mode === "top" || mode === "bottom") {
+      var rest = arr.filter(function (o) { return !isSel(o); }), ps = arr.filter(isSel);
+      arr = mode === "top" ? rest.concat(ps) : ps.concat(rest);
+      moved = arr.some(function (o, i) { return o !== data.items[i]; });
+    } else {
+      var up = mode === "up";
+      picked.slice().sort(function (a, b) { return up ? arr.indexOf(b) - arr.indexOf(a) : arr.indexOf(a) - arr.indexOf(b); }).forEach(function (o) {
+        var i = arr.indexOf(o), j = i;
+        do { j += up ? 1 : -1; } while (j >= 0 && j < arr.length && (arr[j].t !== o.t || isSel(arr[j]) || !over(o, arr[j])));
+        if (j < 0 || j >= arr.length) return;
+        arr.splice(i, 1); arr.splice(j, 0, o);
+        moved = true;
+      });
+    }
+    if (!moved) { msg(mode === "up" || mode === "top" ? "これより前に重なっている物はありません" : "これより後ろに重なっている物はありません"); return; }
+    snapshot();
+    data.items = arr;
+    msg("");
+    select(picked.map(function (o) { return arr.indexOf(o); }));
+  }
+
   // 箱・文字をそろえる(左/横の中央/右/上/縦の中央/下)
   function align(how) {
     var its = sel.map(function (i) { return data.items[i]; }).filter(function (it) { return it.t !== "l"; });
@@ -272,6 +361,7 @@
     else if (a === "line") { lineMode = { pts: [], k: "d", a: 1 }; sel = []; render(); showPanel(); msg("線: 点を順に押す(縦・横にそろう。Shift で斜め)。最後はダブルクリックか Enter、やめる時は Esc"); }
     else if (a === "undo") undo();
     else if (a === "redo") redo();
+    else if (a === "straight") straighten();
     else if (a === "save") doSave();
     else if (a === "end") stopEdit();
   });
@@ -288,7 +378,8 @@
     if (!editing || lineMode) { panel.innerHTML = ""; panel.style.display = editing && lineMode ? "" : "none"; if (lineMode) panel.innerHTML = '<b>線を追加中</b><div class="bfrow"><button type="button" data-lk="d" class="' + (lineMode.k === "d" ? "on" : "") + '">灰</button><button type="button" data-lk="t" class="' + (lineMode.k === "t" ? "on" : "") + '">緑</button><label class="ck"><input type="checkbox" data-la ' + (lineMode.a ? "checked" : "") + '>矢印</label></div>'; return; }
     panel.style.display = "";
     if (!sel.length) { panel.innerHTML = '<b>選んでいません</b><p>' + HELP + "</p>"; return; }
-    var h = "", common = '<div class="bfrow"><button type="button" data-p="dup">複製</button><button type="button" data-p="front">手前へ</button><button type="button" data-p="back">奥へ</button><button type="button" data-p="del" class="ng">削除</button></div>';
+    var h = "", common = '<div class="bfrow"><button type="button" data-p="dup">複製</button><button type="button" data-p="del" class="ng">削除</button></div>' +
+      '<p>重なり順(箱どうし・線どうし・文字どうし。線は箱より、文字は線より前)</p><div class="bfrow"><button type="button" data-o="top" title="Ctrl+Shift+]">最前面</button><button type="button" data-o="up" title="Ctrl+]">前面へ</button><button type="button" data-o="down" title="Ctrl+[">背面へ</button><button type="button" data-o="bottom" title="Ctrl+Shift+[">最背面</button></div>';
     if (sel.length > 1) {
       h = "<b>" + sel.length + " 個を選択中</b>" + "<p>種類(箱だけ変わる)</p>" + swatches(BOX_KINDS, null, "data-k") +
         '<p>そろえる</p><div class="bfrow"><button type="button" data-al="l">左</button><button type="button" data-al="c">横の中央</button><button type="button" data-al="r">右</button></div>' +
@@ -322,8 +413,7 @@
     else if (b.dataset.al) align(b.dataset.al);
     else if (b.dataset.p === "dup") duplicate();
     else if (b.dataset.p === "del") remove();
-    else if (b.dataset.p === "front") order(true);
-    else if (b.dataset.p === "back") order(false);
+    else if (b.dataset.o) order(b.dataset.o);
     else if (b.dataset.p === "nofill" && it) { snapshot(); delete it.fill; render(); showPanel(); }
     else if (b.dataset.p === "nocolor" && it) { snapshot(); delete it.c; render(); showPanel(); }
   });
@@ -482,6 +572,13 @@
     if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
     if (mod && ev.key.toLowerCase() === "y") { ev.preventDefault(); redo(); return; }
     if (mod && ev.key.toLowerCase() === "d") { ev.preventDefault(); duplicate(); return; }
+    // 重なり順: Ctrl+] 前面へ / Ctrl+[ 背面へ / Shift を足すと最前面・最背面(JIS・US どちらの配列でも)
+    if (mod && /^[\[\]{}]$/.test(ev.key)) {
+      ev.preventDefault();
+      var front = ev.key === "]" || ev.key === "}", most = ev.shiftKey || ev.key === "{" || ev.key === "}";
+      order(most ? (front ? "top" : "bottom") : front ? "up" : "down");
+      return;
+    }
     if (mod && ev.key.toLowerCase() === "a") { ev.preventDefault(); select(data.items.map(function (_, i) { return i; })); return; }
     if (ev.key === "Delete" || ev.key === "Backspace") { if (sel.length) { ev.preventDefault(); remove(); } return; }
     if (ev.key === "Escape") { if (sel.length) select([]); return; }
@@ -496,9 +593,15 @@
   });
 
   // ---- 保存(index.html の <script id="bflowData"> だけを書き換える) ----
-  function toJson() {
+  // 保存した日時(印刷の右下に出す)。例: 2026-12-04 11:20
+  function stamp(d) {
+    var z = function (n) { return ("0" + n).slice(-2); };
+    return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + " " + z(d.getHours()) + ":" + z(d.getMinutes());
+  }
+  function toJson(savedAt) {
     var body = data.items.map(function (it) { return JSON.stringify(it); }).join(",\n");
-    return ('{"v":1,"view":' + JSON.stringify(data.view) + ',"items":[\n' + body + "\n]}").replace(/<\//g, "<\\/");
+    var head = '{"v":1,' + (savedAt ? '"saved":' + JSON.stringify(savedAt) + "," : "") + '"view":' + JSON.stringify(data.view);
+    return (head + ',"items":[\n' + body + "\n]}").replace(/<\//g, "<\\/");
   }
   async function save() {
     var f = window.sjpDeckFile;
@@ -507,9 +610,10 @@
     var fh = await f.getDir(), file = await fh.getFile(), src = await file.text();
     var re = /(<script id="bflowData" type="application\/json">)([\s\S]*?)(<\/script>)/;
     if (!re.test(src)) throw new Error("index.html に図のデータ(bflowData)が見つかりません");
-    var json = toJson();
+    var at = stamp(new Date()), json = toJson(at);
     var out = src.replace(re, function (m, a, b, c) { return a + "\n" + json + "\n    " + c; });
     var bk = await f.writeIndex(fh, file, src, out);
+    data.saved = at;
     dataEl.textContent = json;
     saved = JSON.stringify(data.items);
     msg("保存しました(前の版: " + bk + ")");
