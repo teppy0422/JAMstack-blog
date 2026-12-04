@@ -48,3 +48,5 @@ yarn-error.log*
 # *.xlsx
 # *.xls
 certificates
+# 記事の編集(text_edit.js / bflow.js)で保存した時に残す前の版
+public/html/skillBlogs/*/index_*.html

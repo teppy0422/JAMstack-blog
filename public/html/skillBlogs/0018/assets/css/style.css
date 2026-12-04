@@ -1374,3 +1374,91 @@ table.cmp th { font-size: 18px; }
 .mailwin .mailtools button:hover { background: #4a4a4a; color: #fff; }
 .mailwin .smbody { padding: 16px 24px 22px; font-size: 16px; line-height: 1.6; tab-size: 8; }
 .mailwin .smbody p { margin: 0; white-space: pre-wrap; }
+
+/* 1-1.業務フロー図(SVG)。狭い画面では横にスクロール、「全画面」で大きく表示 */
+.bfwrap { --bf-bg: #ffffff; --bf-ln: #4a5568; --bf-tl: #2c9a8a; --bf-tx: #1a202c; --bf-sub: #4a5568; position: relative; margin: 6px 0 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--bf-bg); }
+.bfscroll { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.bflow { display: block; width: 100%; min-width: 1000px; height: auto; font-family: inherit; }
+.bflow .ext { fill: #1d5c9e; stroke: #123f6e; }
+.bflow .file { fill: #ffffff; stroke: #2d3748; }
+.bflow .obj { fill: #8fd6ca; stroke: #2c7a70; }
+.bflow .old { fill: #cbd0d6; stroke: #718096; }
+.bflow .manual { fill: #fff23a; stroke: #a39500; }
+.bflow .area { fill: #8fd6ca; fill-opacity: 0.35; stroke: none; }
+.bflow .grp { fill: none; stroke: #2c9a8a; stroke-width: 2; }
+.bflow .pic { fill: #2d3748; }
+.bflow rect { stroke-width: 1; }
+.bflow .ln { fill: none; stroke-width: 1.3; stroke-linejoin: round; }
+.bflow .ln.d { stroke: var(--bf-ln); }
+.bflow .ln.t { stroke: var(--bf-tl); }
+.bflow .ah.d { fill: var(--bf-ln); }
+.bflow .ah.t { fill: var(--bf-tl); }
+.bflow .tw { fill: #ffffff; }
+.bflow .tb { fill: #1a202c; }
+.bflow .ttl { font-size: 26px; font-weight: 700; fill: var(--bf-tx); }
+.bflow .lg { font-size: 12px; fill: var(--bf-tx); }
+.bflow .sm { font-size: 11px; fill: var(--bf-sub); }
+.bflow .tl { font-size: 11px; fill: var(--bf-tl); }
+.bflow .red { font-size: 12px; fill: #e53e3e; }
+.bflow .blue { font-size: 12px; fill: #3182ce; }
+.bfbar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+.bftool { flex: none; padding: 3px 10px; font-size: 12px; line-height: 1.6; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.bfnote { margin-right: auto; font-size: 12px; color: var(--soft); }
+.bfzoom { flex: none; width: 28px; padding: 3px 0; font-size: 14px; line-height: 1.4; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.bftool.on { background: #1c7ed6; border-color: #1c7ed6; color: #fff; }
+/* 全画面の時は ボタンの並びを右上に固定 */
+.bfbar.on { position: fixed; top: 10px; right: 14px; z-index: 1002; margin: 0; }
+.bfbar.on .bfnote { display: none; }
+@media (min-width: 1100px) { .bfnote.narrow { display: none; } }
+/* 全画面 */
+.bfwrap.full { position: fixed; inset: 0; z-index: 1000; margin: 0; border: none; border-radius: 0; overflow: auto; }
+.bfwrap.full .bfscroll { overflow: visible; }
+.bfwrap.full .bflow { min-width: 1400px; }
+body.bffull { overflow: hidden; }
+:root[data-theme="dark"] .bfwrap { --bf-bg: #1f2227; --bf-ln: #cbd5e0; --bf-tl: #63c9b8; --bf-tx: #f7fafc; --bf-sub: #a0aec0; }
+:root[data-theme="dark"] .bflow .pic { fill: #11151a; }
+:root[data-theme="dark"] .bflow .red { fill: #fc8181; }
+:root[data-theme="dark"] .bflow .blue { fill: #63b3ed; }
+
+/* 業務フロー図の編集(bflow.js) */
+.bfedit, .bfpanel { display: none; }
+.bfwrap.editing .bfedit { display: flex; position: fixed; top: 10px; left: 14px; right: 300px; z-index: 1001; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: none; }
+.bfwrap.editing .bfedit > * { pointer-events: auto; }
+.bfedit button, .bfpanel button { padding: 3px 10px; font: inherit; font-size: 13px; line-height: 1.6; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.bfedit button:hover, .bfpanel button:hover { border-color: #1c7ed6; }
+.bfedit button.pri { background: #1c7ed6; border-color: #1c7ed6; color: #fff; }
+.bfedit .sep { width: 6px; }
+.bfedit .bfmsg:empty { display: none; }
+.bfedit .bfmsg { flex-basis: 100%; max-width: 760px; padding: 3px 8px; font-size: 12px; color: var(--soft); background: var(--bg); border-radius: 6px; white-space: pre-wrap; }
+.bfedit .bfmsg.ng { color: #c92a2a; }
+.bfwrap.editing .bfpanel { display: block; position: fixed; top: 52px; right: 14px; z-index: 1001; width: 272px; max-height: calc(100dvh - 70px); overflow: auto; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.bfpanel b { display: block; margin-bottom: 6px; }
+.bfpanel p { margin: 8px 0 4px; font-size: 12px; color: var(--soft); }
+.bfpanel label { display: block; margin: 4px 0; font-size: 12px; color: var(--soft); }
+.bfpanel textarea, .bfpanel input[type=number] { display: block; width: 100%; margin-top: 2px; padding: 3px 6px; font: inherit; font-size: 13px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; }
+.bfpanel textarea { resize: vertical; }
+.bfpanel .bfgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+.bfpanel .bfgrid label:first-child { grid-column: 1 / -1; }
+.bfpanel .bfrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
+.bfpanel label.ck { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: var(--fg); }
+.bfpanel input[type=color] { width: 30px; height: 22px; padding: 0; border: 1px solid var(--line); background: none; }
+.bfpanel button.on { border: 2px solid #1c7ed6; }
+.bfpanel button.ng { color: #c92a2a; }
+.bfpanel .bfkinds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.bfpanel .bfkinds button { display: flex; align-items: center; gap: 5px; padding: 2px 6px; font-size: 12px; text-align: left; }
+.bfpanel .sw { flex: none; width: 14px; height: 12px; border: 1px solid #0005; border-radius: 2px; }
+.bfpanel .sw.ext { background: #1d5c9e; } .bfpanel .sw.file { background: #fff; } .bfpanel .sw.obj { background: #8fd6ca; }
+.bfpanel .sw.old { background: #cbd0d6; } .bfpanel .sw.manual { background: #fff23a; } .bfpanel .sw.area { background: #8fd6ca; opacity: .45; }
+.bfpanel .sw.grp { background: transparent; border: 2px solid #2c9a8a; } .bfpanel .sw.pic { background: #2d3748; }
+.bfpanel .sw.sm { background: #718096; } .bfpanel .sw.lg { background: #1a202c; } .bfpanel .sw.ttl { background: #000; }
+.bfpanel .sw.red { background: #e53e3e; } .bfpanel .sw.blue { background: #3182ce; } .bfpanel .sw.tl { background: #2c9a8a; }
+.bfwrap.editing .bflow { cursor: default; touch-action: none; user-select: none; -webkit-user-select: none; background-image: radial-gradient(circle, rgba(128,128,128,.25) 1px, transparent 1px); background-size: 20px 20px; }
+.bfwrap.editing .bflow [data-i] { cursor: move; }
+.bflow .bfin { pointer-events: none; }
+.bflow .bfhit { fill: none; stroke: transparent; stroke-width: 9; pointer-events: stroke; }
+.bflow .bfselbox { fill: none; stroke: #1c7ed6; stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }
+.bflow .bfgrip { fill: #fff; stroke: #1c7ed6; stroke-width: 1.5; cursor: nwse-resize; }
+.bflow circle.bfgrip { cursor: grab; }
+.bflow .bfband { fill: rgba(28,126,214,.08); stroke: #1c7ed6; stroke-width: 1; stroke-dasharray: 3 3; }
+.bflow .bfnew { stroke-dasharray: 5 3; }
+.bflow .area, .bflow .grp { cursor: move; }

@@ -63,6 +63,8 @@ const Frame: React.FC<{
   hideFooter?: boolean;
   // 目次クリック時の移動先を差し替える(iframeで表示する記事用)
   onSectionClick?: (id: string) => void;
+  // 目次の一番上に出す要素(記事ごとの切り替えタブなど)
+  tocHeader?: React.ReactNode;
 }> = ({
   children,
   sections,
@@ -74,6 +76,7 @@ const Frame: React.FC<{
   hideReactions,
   hideFooter,
   onSectionClick,
+  tocHeader,
 }) => {
   const { language, setLanguage } = useLanguage();
   const [isLoading, setIsLoading] = useState(true);
@@ -878,6 +881,7 @@ const Frame: React.FC<{
                   top="63px"
                   display={hideToc ? "none" : ["none", "none", "none", "block"]}
                 >
+                  {tocHeader}
                   <List spacing={1} fontSize="sm">
                     {(() => {
                       // 配列を適切に再構築

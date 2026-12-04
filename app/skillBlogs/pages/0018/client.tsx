@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Box, useColorMode } from "@chakra-ui/react";
+import { Box, Button, ButtonGroup, useColorMode } from "@chakra-ui/react";
 
 import Frame from "../../components/frame";
 
@@ -17,6 +17,23 @@ const ARTICLE_THEME_KEY = "sjpBlogTheme";
 //   theme=dark … ダークモードで開く。theme=light でライトモード
 //   guest=1    … ログインしていなくても記事を表示する
 const NAV_BUTTON_ID = "navToggle";
+// ログインしていなくても閲覧でき、ダークモードで開くURL。コピーボタンでこれをクリップボードへ
+const SHARE_PATH = "/skillBlogs/pages/0018/?guest=1&theme=dark";
+const COPY_BUTTON_ID = "shareCopy";
+const ICON_COPY =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const ICON_COPIED =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+const COPY_TITLE = "ゲスト閲覧用URL(ダークモード)をコピー";
+// 目次の上のタブ。選んだ値は記事の <html data-view="..."> に入れるので、
+// 今後 記事側で [data-view="admin"] などを使って表示・非表示を切り替えられる
+const VIEW_TABS = [
+  { value: "general", label: "一般" },
+  { value: "user", label: "使用者" },
+  { value: "admin", label: "管理者" },
+] as const;
+type View = (typeof VIEW_TABS)[number]["value"];
+const VIEW_KEY = "skillBlogs0018View";
 // 左右に目次がある時(開いた本) / 目次を隠した時(閉じた本)
 const ICON_SHOWN =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16"/></svg>';
@@ -39,7 +56,8 @@ export default function BlogPage() {
   const [, setTocVersion] = useState(0);
   const [hideNav, setHideNav] = useState(false);
   const [allowGuest, setAllowGuest] = useState(false);
-  const { setColorMode } = useColorMode();
+  const [view, setView] = useState<View>("general");
+  const { colorMode, setColorMode } = useColorMode();
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -52,6 +70,10 @@ export default function BlogPage() {
       } catch (e) {}
     }
     setAllowGuest(params.get("guest") === "1");
+    try {
+      const saved = localStorage.getItem(VIEW_KEY);
+      if (VIEW_TABS.some((t) => t.value === saved)) setView(saved as View);
+    } catch (e) {}
     const theme = params.get("theme");
     if (theme === "dark" || theme === "light") {
       setColorMode(theme);
@@ -70,6 +92,70 @@ export default function BlogPage() {
       } catch (e) {}
       return next;
     });
+  };
+
+  const changeView = (next: View) => {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch (e) {}
+  };
+
+  // 選んだタブを記事へ伝える
+  useEffect(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (doc?.documentElement) doc.documentElement.dataset.view = view;
+  }, [view]);
+
+  const copyShareUrl = (btn: HTMLElement) => {
+    const url = window.location.origin + SHARE_PATH;
+    const done = () => {
+      btn.innerHTML = ICON_COPIED;
+      btn.title = "コピーしました";
+      window.setTimeout(() => {
+        btn.innerHTML = ICON_COPY;
+        btn.title = COPY_TITLE;
+      }, 1500);
+    };
+    // クリップボードAPIが使えない時は選んでコピー
+    const fallback = () => {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        done();
+      } catch (e) {}
+      ta.remove();
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(url).then(done, fallback);
+    } else {
+      fallback();
+    }
+  };
+
+  // 記事のヘッダー(iframe内)の 目次ボタンの左にURLのコピーボタンを差し込む
+  const insertCopyButton = (doc: Document) => {
+    const nav = doc.getElementById(NAV_BUTTON_ID);
+    if (!nav || doc.getElementById(COPY_BUTTON_ID)) return;
+    const btn = doc.createElement("button");
+    btn.type = "button";
+    btn.id = COPY_BUTTON_ID;
+    btn.className = "themebtn";
+    btn.innerHTML = ICON_COPY;
+    btn.title = COPY_TITLE;
+    btn.setAttribute("aria-label", COPY_TITLE);
+    btn.addEventListener("click", () => copyShareUrl(btn));
+    nav.parentElement?.insertBefore(btn, nav);
+    // 時計の無い記事では右寄せの起点をこのボタンへ移す
+    if (nav.style.marginLeft === "auto") {
+      btn.style.marginLeft = "auto";
+      nav.style.marginLeft = "-10px";
+    }
   };
 
   // 記事のヘッダー(iframe内)の テーマ切り替えボタンの左にボタンを差し込む
@@ -133,6 +219,8 @@ export default function BlogPage() {
     const doc = iframeRef.current?.contentDocument;
     if (!doc) return;
     insertNavButton(doc);
+    insertCopyButton(doc);
+    doc.documentElement.dataset.view = view;
     sections.current = Array.from(
       doc.querySelectorAll<HTMLElement>("section[id][data-title]")
     ).map((el) => ({ id: el.id, title: el.dataset.title || el.id }));
@@ -154,6 +242,26 @@ export default function BlogPage() {
       hideToc={hideNav}
       hideReactions={hideNav}
       hideFooter={hideNav}
+      tocHeader={
+        <ButtonGroup size="xs" isAttached variant="outline" w="100%" maxW="240px">
+          {VIEW_TABS.map((t) => {
+            const active = view === t.value;
+            return (
+              <Button
+                key={t.value}
+                flex="1"
+                onClick={() => changeView(t.value)}
+                aria-pressed={active}
+                bg={active ? "#d8cabf" : "transparent"}
+                color={active ? "black" : colorMode === "light" ? "black" : "white"}
+                _hover={{ bg: active ? "#d8cabf" : colorMode === "light" ? "gray.100" : "whiteAlpha.200" }}
+              >
+                {t.label}
+              </Button>
+            );
+          })}
+        </ButtonGroup>
+      }
     >
       <Box
         {...(hideNav
