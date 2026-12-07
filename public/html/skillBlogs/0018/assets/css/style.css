@@ -1387,6 +1387,13 @@ table.cmp th { font-size: 18px; }
 .bflow .area { fill: #8fd6ca; fill-opacity: 0.35; stroke: none; }
 .bflow .grp { fill: none; stroke: #2c9a8a; stroke-width: 2; }
 .bflow .pic { fill: #2d3748; }
+.bflow .xls { fill: #ffffff; stroke: none; }
+.bflow .xlshd { fill: #e6e8eb; stroke: none; }
+.bflow .xlsgrid { fill: none; stroke: #c3c8cf; stroke-width: 0.6; }
+.bflow .xlstab { fill: #ffffff; stroke: #8a94a3; stroke-width: 0.8; }
+.bflow .xlstri { fill: #8fd6ca; stroke: #2c7a70; stroke-width: 0.6; stroke-linejoin: round; }
+.bflow .xlsline { fill: none; stroke: #4a5568; }
+.bflow .xlst { paint-order: stroke; stroke: #ffffff; stroke-width: 3px; stroke-linejoin: round; }
 .bflow rect { stroke-width: 1; }
 .bflow .ln { fill: none; stroke-width: 1.3; stroke-linejoin: round; }
 .bflow .ln.d { stroke: var(--bf-ln); }
@@ -1450,6 +1457,7 @@ body.bffull { overflow: hidden; }
 .bfpanel .sw.ext { background: #1d5c9e; } .bfpanel .sw.file { background: #fff; } .bfpanel .sw.obj { background: #8fd6ca; }
 .bfpanel .sw.old { background: #cbd0d6; } .bfpanel .sw.manual { background: #fff23a; } .bfpanel .sw.area { background: #8fd6ca; opacity: .45; }
 .bfpanel .sw.grp { background: transparent; border: 2px solid #2c9a8a; } .bfpanel .sw.pic { background: #2d3748; }
+.bfpanel .sw.xls { background: linear-gradient(135deg, #8fd6ca 0 22%, transparent 22%), repeating-linear-gradient(90deg, transparent 0 5px, #c3c8cf 5px 6px), repeating-linear-gradient(transparent 0 4px, #c3c8cf 4px 5px), #fff; border: 1px solid #4a5568; }
 .bfpanel .sw.sm { background: #718096; } .bfpanel .sw.lg { background: #1a202c; } .bfpanel .sw.ttl { background: #000; }
 .bfpanel .sw.red { background: #e53e3e; } .bfpanel .sw.blue { background: #3182ce; } .bfpanel .sw.tl { background: #2c9a8a; }
 .bfwrap.editing .bflow { cursor: default; touch-action: none; user-select: none; -webkit-user-select: none; background-image: radial-gradient(circle, rgba(128,128,128,.25) 1px, transparent 1px); background-size: 20px 20px; }

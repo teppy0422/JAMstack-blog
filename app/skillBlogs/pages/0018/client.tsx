@@ -41,12 +41,19 @@ const ICON_HIDDEN =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/></svg>';
 // 左右の目次が出る画面幅(Chakraのlg)。これより狭いと目次は元から出ないので、最大化中以外はボタンを隠す
 const NAV_MEDIA_QUERY = "(min-width: 62em)";
+// スマホ(目次が出ない幅)では 記事を STUDIO+ のヘッダーの下から画面の下端まで固定して、外側のページはスクロールさせない。
+// 記事は iframe の中でスクロールするので、外側が動くと Safari のバーが縮んだりフッターが出たりして表示が安定しない為
+const MOBILE_QUERY = "(max-width: 61.99em)";
+// サイトのヘッダー(src/components の Header)の高さ
+const SITE_HEADER_H = "42px";
 // 最大化中に iframe 内のスクロールバーを消すスタイル
 const HIDE_SCROLLBAR_STYLE_ID = "navHideScrollbar";
 const HIDE_SCROLLBAR_CSS =
   "html, body { scrollbar-width: none; } html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }";
 // サイトのヘッダー(zIndex 2000)より手前に出す
 const MAXIMIZED_Z_INDEX = 2050;
+// スマホで固定した記事はサイトのヘッダーより後ろ(ヘッダーのメニューは使える様に)
+const MOBILE_Z_INDEX = 1500;
 
 export default function BlogPage() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -55,6 +62,7 @@ export default function BlogPage() {
   // sections は ref なので、読み取り後に再描画して目次へ反映させる
   const [, setTocVersion] = useState(0);
   const [hideNav, setHideNav] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [allowGuest, setAllowGuest] = useState(false);
   const [view, setView] = useState<View>("general");
   const { colorMode, setColorMode } = useColorMode();
@@ -197,15 +205,38 @@ export default function BlogPage() {
     if (style) style.disabled = !hidden;
   };
 
-  // 最大化中は外側のページをスクロールさせない(外側のスクロールバーも消える)
   useEffect(() => {
-    if (!hideNav) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const mq = window.matchMedia(MOBILE_QUERY);
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  // 最大化中とスマホでは外側のページをスクロールさせない(外側のスクロールバーも消える)
+  const fixedFrame = hideNav || isMobile;
+  useEffect(() => {
+    if (!fixedFrame) return;
+    const els = [document.documentElement, document.body];
+    const prev = els.map((el) => [el.style.overflow, el.style.overscrollBehavior]);
+    window.scrollTo(0, 0);
+    els.forEach((el) => {
+      el.style.overflow = "hidden";
+      el.style.overscrollBehavior = "none";
+    });
     return () => {
-      document.body.style.overflow = prev;
+      els.forEach((el, i) => {
+        el.style.overflow = prev[i][0];
+        el.style.overscrollBehavior = prev[i][1];
+      });
     };
-  }, [hideNav]);
+  }, [fixedFrame]);
+
+  // 記事の端までスクロールした時に、外側のページへスクロールが伝わらない様にする
+  useEffect(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (doc?.documentElement) doc.documentElement.style.overscrollBehavior = fixedFrame ? "none" : "";
+  }, [fixedFrame]);
 
   useEffect(() => {
     const update = () => updateNavButton(iframeRef.current?.contentDocument, hideNav);
@@ -221,6 +252,7 @@ export default function BlogPage() {
     insertNavButton(doc);
     insertCopyButton(doc);
     doc.documentElement.dataset.view = view;
+    doc.documentElement.style.overscrollBehavior = hideNav || isMobile ? "none" : "";
     sections.current = Array.from(
       doc.querySelectorAll<HTMLElement>("section[id][data-title]")
     ).map((el) => ({ id: el.id, title: el.dataset.title || el.id }));
@@ -241,7 +273,7 @@ export default function BlogPage() {
       hideMenu={hideNav}
       hideToc={hideNav}
       hideReactions={hideNav}
-      hideFooter={hideNav}
+      hideFooter={fixedFrame}
       tocHeader={
         <ButtonGroup size="xs" isAttached variant="outline" w="100%" maxW="240px">
           {VIEW_TABS.map((t) => {
@@ -266,7 +298,9 @@ export default function BlogPage() {
       <Box
         {...(hideNav
           ? { position: "fixed", inset: 0, w: "100vw", h: "100dvh", zIndex: MAXIMIZED_Z_INDEX }
-          : { position: "relative", w: "100%", h: "calc(100vh - 120px)", borderRadius: "md" })}
+          : isMobile
+            ? { position: "fixed", top: SITE_HEADER_H, left: 0, right: 0, bottom: 0, zIndex: MOBILE_Z_INDEX }
+            : { position: "relative", w: "100%", h: "calc(100vh - 120px)", borderRadius: "md" })}
         overflow="hidden"
       >
         <iframe

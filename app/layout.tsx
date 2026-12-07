@@ -14,8 +14,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ja">
+    <html lang="ja" suppressHydrationWarning>
       <head>
+        {/* ダークモードの人がリロードした時、一瞬ライトモードで描かれるのを防ぐ。
+            Chakra は JS が動いてから色を切り替えるので、それまでは暗い背景だけ出して中身を隠す(ColorModeReady で外す。3 秒で必ず外す) */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var d=document.documentElement,m=localStorage.getItem("chakra-ui-color-mode"),q=/[?&]theme=(dark|light)\\b/.exec(location.search);if(q)m=q[1];if(m!=="dark")return;d.style.background="#202024";d.style.colorScheme="dark";d.classList.add("cm-wait");setTimeout(function(){d.classList.remove("cm-wait")},3000);}catch(e){}})();`,
+          }}
+        />
+        <style>{`html.cm-wait body{visibility:hidden}`}</style>
         <meta
           name="viewport"
           content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"

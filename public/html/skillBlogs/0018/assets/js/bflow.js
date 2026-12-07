@@ -11,7 +11,7 @@
   if (!wrap || !dataEl) return;
   var svg = wrap.querySelector("svg.bflow"), fullBtn = document.getElementById("bfFull"), bar = fullBtn.parentNode;
   var NS = "http://www.w3.org/2000/svg";
-  var BOX_KINDS = [["ext", "外部システム"], ["file", "データファイル"], ["obj", "対応済み"], ["old", "従来の成果物"], ["manual", "手入力"], ["area", "背景(薄い緑)"], ["grp", "枠だけ"], ["pic", "画像の代わり"]];
+  var BOX_KINDS = [["ext", "外部システム"], ["file", "データファイル"], ["obj", "対応済み"], ["old", "従来の成果物"], ["manual", "手入力"], ["area", "背景(薄い緑)"], ["grp", "枠だけ"], ["pic", "画像の代わり"], ["xls", "エクセルのシート"]];
   var TEXT_KINDS = [["sm", "小さい文字"], ["lg", "凡例"], ["ttl", "題名"], ["red", "赤字"], ["blue", "青字"], ["tl", "緑字"]];
   var data = JSON.parse(dataEl.textContent);
   var editing = false, sel = [], els = [], editView = null, zoom = 1;
@@ -51,13 +51,32 @@
           mk("rect", { class: "pic", x: it.x, y: it.y, width: it.w, height: it.h, rx: 3 }, e);
           var cols = ["#e53e3e", "#3182ce", "#38a169", "#d69e2e", "#805ad5", "#dd6b20"], n = 0;
           for (var r = 0; r * 16 + 20 <= it.h; r++) for (var c = 0; c * 14 + 18 <= it.w; c++) mk("circle", { cx: it.x + 12 + c * 14, cy: it.y + 14 + r * 16, r: 5, fill: cols[n++ % cols.length] }, e);
+        } else if (it.k === "xls") {
+          // エクセルのシート: 白地に灰色の列見出し・行番号と薄いマス目、左上の角にくっついた三角形、左下にシートのタブ
+          e = mk("g", {}, gR);
+          var x0 = it.x, y0 = it.y, x1 = it.x + it.w, y1 = it.y + it.h;
+          var ch = Math.min(6, it.h * 0.22), rw = Math.min(10, it.w * 0.08), tab = it.h >= 34 ? 6 : 0, tri = Math.min(ch * 1.6, rw, 9);
+          var bg = mk("rect", { class: "xls", x: x0, y: y0, width: it.w, height: it.h, rx: 1.5 }, e);
+          if (it.fill) bg.style.fill = it.fill;
+          mk("rect", { class: "xlshd", x: x0, y: y0, width: it.w, height: ch }, e);
+          mk("rect", { class: "xlshd", x: x0, y: y0, width: rw, height: it.h - tab }, e);
+          var gd = "";
+          for (var gy = y0 + ch + 7; gy < y1 - tab - 1; gy += 7) gd += "M" + r1(x0) + "," + r1(gy) + "H" + r1(x1);
+          for (var gx = x0 + rw; gx < x1 - 1; gx += 20) gd += "M" + r1(gx) + "," + r1(y0) + "V" + r1(y1 - tab);
+          gd += "M" + r1(x0) + "," + r1(y0 + ch) + "H" + r1(x1);
+          if (tab) gd += "M" + r1(x0) + "," + r1(y1 - tab) + "H" + r1(x1);
+          mk("path", { class: "xlsgrid", d: gd }, e);
+          if (tab) mk("rect", { class: "xlstab", x: x0 + rw + 2, y: y1 - tab, width: Math.min(26, it.w * 0.3), height: tab - 1 }, e);
+          mk("path", { class: "xlstri", d: "M" + r1(x0) + "," + r1(y0) + "H" + r1(x0 + tri) + "L" + r1(x0) + "," + r1(y0 + tri) + "Z" }, e);
+          mk("rect", { class: "xlsline", x: x0, y: y0, width: it.w, height: it.h, rx: 1.5 }, e);
         } else {
           e = mk("rect", { class: it.k, x: it.x, y: it.y, width: it.w, height: it.h, rx: it.k === "area" || it.k === "grp" ? 4 : 1.5 }, gR);
           if (it.fill) { e.style.fill = it.fill; if (it.k !== "grp") e.style.stroke = "rgba(0,0,0,.35)"; else e.style.stroke = it.fill; }
         }
         if (it.s) {
-          var lines = it.s.split("\n"), size = it.fs || (it.h < 20 ? 11 : 12), lh = size * 1.15, cy = it.y + it.h / 2 - (lines.length - 1) * lh / 2;
-          var tc = it.fill ? (light(it.fill) ? "tb" : "tw") : it.k === "ext" ? "tw" : it.k === "pic" ? "tw" : "tb";
+          var top = it.k === "xls" ? Math.min(6, it.h * 0.22) : 0;
+          var lines = it.s.split("\n"), size = it.fs || (it.h < 20 ? 11 : 12), lh = size * 1.15, cy = it.y + top + (it.h - top) / 2 - (lines.length - 1) * lh / 2;
+          var tc = it.k === "xls" ? (it.fill && !light(it.fill) ? "tw" : "tb xlst") : it.fill ? (light(it.fill) ? "tb" : "tw") : it.k === "ext" ? "tw" : it.k === "pic" ? "tw" : "tb";
           lines.forEach(function (s, j) {
             mk("text", { class: tc + " bfin", x: r1(it.x + it.w / 2), y: r1(cy + j * lh), "font-size": size, "text-anchor": "middle", "dominant-baseline": "central" }, gR).textContent = s;
           });
@@ -181,8 +200,18 @@
   });
   function setZoom(z) {
     zoom = Math.max(1, Math.min(3, z));
-    svg.style.minWidth = wrap.classList.contains("full") ? Math.round(1400 * zoom) + "px" : "";
+    layout();
   }
+  // 全画面の図の幅。編集中は 右の欄(プロパティ)の幅だけ右に空きを足して、図の右端を欄の左まで動かせる様にする
+  // (空きは .bfscroll の幅で取るので、図の範囲(viewBox)や印刷には入らない)
+  var PANEL_SPACE = 300, scroller = svg.parentNode;
+  function layout() {
+    if (!wrap.classList.contains("full")) { svg.style.width = svg.style.minWidth = scroller.style.width = ""; return; }
+    var w = Math.max(wrap.clientWidth, Math.round(1400 * zoom));
+    svg.style.width = svg.style.minWidth = w + "px";
+    scroller.style.width = editing ? w + PANEL_SPACE + "px" : "";
+  }
+  addEventListener("resize", layout);
   function setFull(on) {
     wrap.classList.toggle("full", on);
     document.body.classList.toggle("bffull", on);
@@ -232,6 +261,7 @@
     editing = false; sel = []; lineMode = null; drag = null;
     wrap.classList.remove("editing");
     editBtn.classList.remove("on");
+    layout();
     render(); showPanel();
     return true;
   }

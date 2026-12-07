@@ -1,11 +1,21 @@
 "use client";
 
 import { SessionProvider } from "next-auth/react";
-import { ChakraProvider } from "@chakra-ui/react";
+import { useEffect } from "react";
+import { ChakraProvider, useColorMode } from "@chakra-ui/react";
 import { UserProvider } from "@/contexts/useUserContext";
 import { UnreadProvider } from "@/contexts/UnreadContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { theme } from "@/theme/theme";
+
+// layout.tsx の head のスクリプトが隠した中身を、Chakra がダークに切り替わったら出す
+function ColorModeReady() {
+  const { colorMode } = useColorMode();
+  useEffect(() => {
+    if (colorMode === "dark") document.documentElement.classList.remove("cm-wait");
+  }, [colorMode]);
+  return null;
+}
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -44,7 +54,10 @@ export default function Providers({ children }: { children: React.ReactNode }) {
                 </filter>
               </defs>
             </svg>
-            <ChakraProvider theme={theme}>{children}</ChakraProvider>
+            <ChakraProvider theme={theme}>
+              <ColorModeReady />
+              {children}
+            </ChakraProvider>
           </LanguageProvider>
         </UnreadProvider>
       </UserProvider>
