@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getLatestFileMeta } from "@/lib/getLatestFileMeta";
+import {
+  DOWNLOAD_META_CHANGED,
+  getLatestFileMeta,
+} from "@/lib/getLatestFileMeta";
+import { useUserContext } from "@/contexts/useUserContext";
+import { ADMIN_USER_ID } from "@/lib/adminUser";
+import DownloadFileManager from "./DownloadFileManager";
 
 type Props = {
   folderPath: string; // e.g., "./download/sjp/nested/"
@@ -15,6 +21,15 @@ export default function LatestUpdateDate({
   const [dateStr, setDateStr] = useState<string>("");
   const [fileName, setFileName] = useState<string>("");
   const [fileSize, setFileSize] = useState<string>("");
+  const { currentUserId } = useUserContext();
+  const isAdmin = currentUserId === ADMIN_USER_ID;
+  // アップロード・削除されたら再取得する
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    const onChange = () => setReloadKey((k) => k + 1);
+    window.addEventListener(DOWNLOAD_META_CHANGED, onChange);
+    return () => window.removeEventListener(DOWNLOAD_META_CHANGED, onChange);
+  }, []);
 
   useEffect(() => {
     // public/download/ 以下の相対パスに変換（例: "sjp/nested"）
@@ -24,8 +39,15 @@ export default function LatestUpdateDate({
 
     if (!relativePath) return;
 
-    getLatestFileMeta(relativePath).then((meta) => {
-      if (!meta) return;
+    getLatestFileMeta(relativePath)
+      .catch(() => undefined)
+      .then((meta) => {
+      if (!meta) {
+        setDateStr("");
+        setFileName("");
+        setFileSize("");
+        return;
+      }
 
       if (meta.latestUpdated) {
         const date = new Date(meta.latestUpdated);
@@ -57,12 +79,17 @@ export default function LatestUpdateDate({
         }
       }
     });
-  }, [folderPath, removeStrings]);
+    // removeStrings は毎回新しい配列が渡されるので中身で比較する
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folderPath, removeStrings.join("\u0000"), reloadKey]);
 
-  if (!dateStr && !fileName) return null;
+  if (!dateStr && !fileName) {
+    return isAdmin ? <DownloadFileManager folderPath={folderPath} /> : null;
+  }
 
   return (
     <span>
+      {isAdmin && <DownloadFileManager folderPath={folderPath} />}
       #{dateStr}
       <br />
       {fileName}

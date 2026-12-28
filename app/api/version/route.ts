@@ -1,7 +1,11 @@
-import { promises as fs } from "fs";
-import path from "path";
 import { NextRequest, NextResponse } from "next/server";
+import { getMergedMeta } from "@/lib/downloadsServer";
 
+export const dynamic = "force-dynamic";
+
+// GET /api/version?project=sjp/sjp
+// 返す形は従来どおり { latestFile, latestUpdated, fileSize }。
+// アップロード済みファイルの方が新しければそちらを返し、url も付ける。
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const project = searchParams.get("project");
@@ -14,28 +18,18 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    // publicフォルダ内のdownload-meta.jsonのパスを指定
-    const filePath = path.join(
-      process.cwd(),
-      "public",
-      "download",
-      "download-meta.json"
-    );
-
-    // ファイル読み込み
-    const fileData = await fs.readFile(filePath, "utf-8");
-    const json = JSON.parse(fileData);
-
-    // 指定されたプロジェクトのデータを取得
+    const json = await getMergedMeta();
     const data = json[project];
 
     if (!data || !data.latestFile) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 
-    return NextResponse.json(data);
+    return NextResponse.json(data, {
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch (err) {
-    console.error("Error reading JSON file:", err);
+    console.error("Error reading version meta:", err);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

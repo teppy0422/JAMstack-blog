@@ -23,6 +23,17 @@ module.exports = withPWA({
       },
     ];
   },
+  // public/download に無いファイルは、アップロード済みファイル(Supabase Storage)へ
+  async rewrites() {
+    return {
+      fallback: [
+        {
+          source: "/download/:path*",
+          destination: "/api/downloads/fallback/:path*",
+        },
+      ],
+    };
+  },
   webpack: (config, { isServer }) => {
     if (!config.resolve.fallback) config.resolve.fallback = {};
 

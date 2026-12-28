@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 
 import {
   Accordion,
@@ -22,15 +22,35 @@ import {
   ModalCloseButton,
   ModalBody,
   Text,
+  Button,
+  IconButton,
+  Tooltip,
   useColorMode,
+  useToast,
 } from "@chakra-ui/react";
-import { CheckCircleIcon, WarningTwoIcon } from "@chakra-ui/icons";
+import {
+  AddIcon,
+  CheckCircleIcon,
+  DeleteIcon,
+  EditIcon,
+  WarningTwoIcon,
+} from "@chakra-ui/icons";
 import { getColor } from "@/lib/getColor";
 import { useUserContext } from "@/contexts/useUserContext";
 
 import DownloadButton from "@/components/ui/DownloadButton2";
+import { ADMIN_USER_ID } from "@/lib/adminUser";
+import { toMetaKey } from "@/lib/getLatestFileMeta";
+import {
+  ChangelogEntry,
+  deleteChangelog,
+  importChangelog,
+  listChangelog,
+} from "@/lib/downloadsAdminClient";
+import ChangelogEditor from "./ChangelogEditor";
 
 type ChangelogItem = {
+  id?: string;
   date: string;
   version: string;
   reason?: string[];
@@ -41,9 +61,15 @@ type ChangelogItem = {
   downloadPath?: string;
 };
 type ChangelogAccordionProps = {
+  // コードに書かれた履歴。folder を渡し、DBに履歴があればそちらを表示する
   changelog: ChangelogItem[];
+  // 例: 'sjp/sjp'。渡すと管理者が画面から編集できる
+  folder?: string;
 };
-export const ChangelogAccordion = ({ changelog }: ChangelogAccordionProps) => {
+export const ChangelogAccordion = ({
+  changelog,
+  folder: folderProp,
+}: ChangelogAccordionProps) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalSrc, setModalSrc] = useState("");
   const handleBoxClick = (src: string) => {
@@ -63,6 +89,71 @@ export const ChangelogAccordion = ({ changelog }: ChangelogAccordionProps) => {
     isLoading: isLoadingContext,
   } = useUserContext();
   const { colorMode } = useColorMode();
+  const toast = useToast();
+
+  // DBの履歴(null = 未取得 or 取得失敗 → コードの履歴を表示)
+  const folder = folderProp ? toMetaKey(folderProp) : null;
+  const isAdmin = !!folder && currentUserId === ADMIN_USER_ID;
+  const [dbItems, setDbItems] = useState<ChangelogItem[] | null>(null);
+  const [editing, setEditing] = useState<ChangelogEntry | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const reload = useCallback(async () => {
+    if (!folder) return;
+    try {
+      setDbItems(await listChangelog(folder));
+    } catch {
+      setDbItems(null);
+    }
+  }, [folder]);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  const items: ChangelogItem[] =
+    dbItems && dbItems.length > 0 ? dbItems : changelog;
+  const isFromDb = !!dbItems && dbItems.length > 0;
+
+  const openEditor = (entry: ChangelogEntry | null) => {
+    setEditing(entry);
+    setEditorOpen(true);
+  };
+
+  const handleImport = async () => {
+    if (!folder) return;
+    if (
+      !window.confirm(
+        `コードに書かれた履歴 ${changelog.length} 件をDBに取り込みます。\n取り込み後はDBの履歴が表示され、画面から編集できます。`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const { inserted } = await importChangelog(folder, changelog);
+      toast({ status: "success", title: `${inserted} 件取り込みました` });
+      await reload();
+    } catch (e: any) {
+      toast({ status: "error", title: "取り込みに失敗", description: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDelete = async (item: ChangelogItem) => {
+    if (!item.id) return;
+    if (!window.confirm(`${item.version} (${item.date}) の履歴を削除しますか？`)) {
+      return;
+    }
+    try {
+      await deleteChangelog(item.id);
+      await reload();
+    } catch (e: any) {
+      toast({ status: "error", title: "削除に失敗", description: e.message });
+    }
+  };
 
   return (
     <Accordion allowMultiple mt={0} borderColor="transparent" w="100%">
@@ -87,12 +178,41 @@ export const ChangelogAccordion = ({ changelog }: ChangelogAccordionProps) => {
               </Flex>
             </AccordionButton>
             <AccordionPanel fontSize="xs" pt={0} px={0} pb={2}>
+              {isAdmin && (
+                <Flex gap={2} justify="flex-end" mb={1}>
+                  {!isFromDb && changelog.length > 0 && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      isLoading={busy}
+                      onClick={handleImport}
+                    >
+                      DBに取り込んで編集可能にする
+                    </Button>
+                  )}
+                  <Button
+                    size="xs"
+                    leftIcon={<AddIcon />}
+                    colorScheme="blue"
+                    variant="outline"
+                    isDisabled={!isFromDb && changelog.length > 0}
+                    title={
+                      !isFromDb && changelog.length > 0
+                        ? "先にDBへ取り込んでください"
+                        : undefined
+                    }
+                    onClick={() => openEditor(null)}
+                  >
+                    追加
+                  </Button>
+                </Flex>
+              )}
               <List spacing={0} styleType="none" pl={0}>
-                {changelog.map((item, index) => {
+                {items.map((item, index) => {
                   return (
-                    <>
+                    <React.Fragment key={item.id ?? index}>
                       <Box h="1.5px" width="100%" bg="gray.500" m={0} p={0} />
-                      <ListItem key={index} m={0} pl={1} pt={0.5}>
+                      <ListItem m={0} pl={1} pt={0.5}>
                         <Flex direction="column">
                           <Box flex="1">
                             <Box
@@ -114,6 +234,31 @@ export const ChangelogAccordion = ({ changelog }: ChangelogAccordionProps) => {
                             <Box as="span" fontWeight="bold">
                               {item.date}
                             </Box>
+                            {isAdmin && isFromDb && item.id && (
+                              <Box as="span" float="right">
+                                <Tooltip label="編集" hasArrow>
+                                  <IconButton
+                                    aria-label="編集"
+                                    icon={<EditIcon />}
+                                    size="xs"
+                                    variant="ghost"
+                                    onClick={() =>
+                                      openEditor(item as ChangelogEntry)
+                                    }
+                                  />
+                                </Tooltip>
+                                <Tooltip label="削除" hasArrow>
+                                  <IconButton
+                                    aria-label="削除"
+                                    icon={<DeleteIcon />}
+                                    size="xs"
+                                    variant="ghost"
+                                    colorScheme="red"
+                                    onClick={() => handleDelete(item)}
+                                  />
+                                </Tooltip>
+                              </Box>
+                            )}
                             {item.inCharge && item.inCharge.length > 0 && (
                               <>
                                 {item.inCharge.map((name, i) => {
@@ -384,10 +529,19 @@ export const ChangelogAccordion = ({ changelog }: ChangelogAccordionProps) => {
                           </Modal>
                         </>
                       )}
-                    </>
+                    </React.Fragment>
                   );
                 })}
               </List>
+              {isAdmin && folder && (
+                <ChangelogEditor
+                  folder={folder}
+                  isOpen={editorOpen}
+                  onClose={() => setEditorOpen(false)}
+                  entry={editing}
+                  onSaved={reload}
+                />
+              )}
             </AccordionPanel>
           </>
         )}

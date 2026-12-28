@@ -378,7 +378,7 @@ export default function Ui({ filterId }: { filterId?: string }) {
                       </Flex>
                     </Box>
                     <Divider borderColor="gray.500" />
-                    <ChangelogAccordion
+                    <ChangelogAccordion folder="sjp/sjp"
                       changelog={[
                         {
                           downloadPath: "/download/sjp/sjp/Sjp3.104.56_.zip",
@@ -752,7 +752,7 @@ export default function Ui({ filterId }: { filterId?: string }) {
                         </Flex>
                       </Box>
                       <Divider borderColor="gray.500" />
-                      <ChangelogAccordion
+                      <ChangelogAccordion folder="sjp/kairo"
                         changelog={[
                           {
                             downloadPath: "/download/sjp/sjp/Sjp3.101.18_.zip",
@@ -922,7 +922,7 @@ export default function Ui({ filterId }: { filterId?: string }) {
                         ]}
                       />
                       <Divider borderColor="gray.500" />
-                      <ChangelogAccordion
+                      <ChangelogAccordion folder="sjp/pdf"
                         changelog={[
                           {
                             version: "1.0.0",
@@ -1093,7 +1093,7 @@ export default function Ui({ filterId }: { filterId?: string }) {
                         ]}
                       />
                       <Divider borderColor="gray.500" />
-                      <ChangelogAccordion
+                      <ChangelogAccordion folder="sjp/camera"
                         changelog={[
                           {
                             version: "1.0.0.4",
@@ -1593,7 +1593,7 @@ export default function Ui({ filterId }: { filterId?: string }) {
                       </Flex>
                     </Box>
                     <Divider borderColor="gray.500" />
-                    <ChangelogAccordion
+                    <ChangelogAccordion folder="bip/bip"
                       changelog={[
                         {
                           version: "2.200.16",
@@ -1751,7 +1751,7 @@ export default function Ui({ filterId }: { filterId?: string }) {
                     <ErrorLogsView project="yps" />
 
                     <Divider borderColor="gray.500" />
-                    <ChangelogAccordion
+                    <ChangelogAccordion folder="yps/yps"
                       changelog={[
                         {
                           downloadPath: "/download/yps/yps/Yps1.23_.zip",
@@ -1948,7 +1948,7 @@ export default function Ui({ filterId }: { filterId?: string }) {
                         </Flex>
                       </Box>
                       <Divider borderColor="gray.500" />
-                      <ChangelogAccordion
+                      <ChangelogAccordion folder="yps/verup"
                         changelog={[
                           {
                             downloadPath: "/download/yps/verup/VerUp.zip",
@@ -2131,7 +2131,7 @@ export default function Ui({ filterId }: { filterId?: string }) {
                       </Flex>
                     </Box>
                     <Divider borderColor="gray.500" />
-                    <ChangelogAccordion
+                    <ChangelogAccordion folder="jdss/main"
                       changelog={[
                         {
                           version: "168",
@@ -2359,7 +2359,7 @@ export default function Ui({ filterId }: { filterId?: string }) {
                         </Flex>
                       </Box>
                       <Divider borderColor="gray.500" />
-                      <ChangelogAccordion
+                      <ChangelogAccordion folder="jdss/main3"
                         changelog={[
                           {
                             version: "17",

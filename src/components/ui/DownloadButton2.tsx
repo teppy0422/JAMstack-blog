@@ -3,6 +3,7 @@ import { Box, useToast, Text, Spinner } from "@chakra-ui/react";
 import CustomToast from "@/components/ui/CustomToast";
 import getMessage from "@/utils/getMessage";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { resolveDownload } from "@/lib/getLatestFileMeta";
 
 type DownloadButtonProps = {
   currentUserName: string | null;
@@ -62,35 +63,7 @@ const DownloadButton2 = ({
     setDownloadProgress(0);
 
     try {
-      let downloadUrl = url;
-      const hasExtension = /\.[a-zA-Z0-9]+$/.test(url.split("/").pop() || "");
-
-      if (!hasExtension) {
-        const res = await fetch(
-          "/download/download-meta.json",
-          { cache: "no-store" } //キャッシュを使用しない
-        );
-        const meta = await res.json();
-
-        // デバッグ: metaの内容確認
-        console.log("download-meta.json:", meta);
-
-        // URLを整形: download/を削除、先頭・末尾のスラッシュを削除
-        const cleanedUrl = url.replace(/^\/?download\/?|\/$/g, "");
-        console.log("Cleaned URL:", cleanedUrl);
-
-        const folderData = meta[cleanedUrl];
-
-        if (!folderData || !folderData.latestFile) {
-          const availableKeys = Object.keys(meta).join(", ");
-          throw new Error(
-            `指定されたフォルダが見つかりません: ${cleanedUrl}\n利用可能なキー: ${availableKeys}`
-          );
-        }
-        const latestFile = folderData.latestFile;
-        downloadUrl = `/download/${cleanedUrl}/${latestFile}`;
-        console.log("Final downloadUrl:", downloadUrl);
-      }
+      const { downloadUrl, fileName } = await resolveDownload(url);
 
       const xhr = new XMLHttpRequest();
       xhr.open("GET", downloadUrl, true);
@@ -109,7 +82,6 @@ const DownloadButton2 = ({
           const a = document.createElement("a");
           a.href = downloadBlobUrl;
 
-          const fileName = downloadUrl.split("/").pop() || "downloaded_file";
           a.download = fileName;
           document.body.appendChild(a);
           a.click();

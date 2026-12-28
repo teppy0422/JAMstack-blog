@@ -1,5 +1,6 @@
 // lib/downloadFile.ts
 import getMessage from "@/utils/getMessage";
+import { resolveDownload } from "@/lib/getLatestFileMeta";
 
 type DownloadOptions = {
   url: string;
@@ -31,28 +32,7 @@ export async function downloadLatestFile({
   }
 
   try {
-    let downloadUrl = url;
-    const hasExtension = /\.[a-zA-Z0-9]+$/.test(url.split("/").pop() || "");
-
-    if (!hasExtension) {
-      const res = await fetch("/download/download-meta.json", {
-        cache: "no-store",
-      });
-      const meta = await res.json();
-
-      const cleanedUrl = url.replace(/^\/?download\/?|\/$/g, "");
-      const folderData = meta[cleanedUrl];
-
-      if (!folderData || !folderData.latestFile) {
-        const availableKeys = Object.keys(meta).join(", ");
-        throw new Error(
-          `指定フォルダなし: ${cleanedUrl}。候補: ${availableKeys}`
-        );
-      }
-
-      const latestFile = folderData.latestFile;
-      downloadUrl = `/download/${cleanedUrl}/${latestFile}`;
-    }
+    const { downloadUrl, fileName } = await resolveDownload(url);
 
     const xhr = new XMLHttpRequest();
     xhr.open("GET", downloadUrl, true);
@@ -70,8 +50,6 @@ export async function downloadLatestFile({
         const blob = xhr.response;
         const blobUrl = window.URL.createObjectURL(blob);
         const a = document.createElement("a");
-        const fileName = downloadUrl.split("/").pop() || "downloaded_file";
-
         a.href = blobUrl;
         a.download = fileName;
         document.body.appendChild(a);
